@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Offline bulk resident importer for Tomodachi Life: Living the Dream.">
+<title>Island Batch — Mii importer</title>
+<style>
+:root{color-scheme:dark;--bg:#101716;--surface:#182220;--line:#30403c;--muted:#a4b5ae;--ink:#edf8f2;--accent:#9ae6b4;--accent-dark:#173b29;--danger:#ffb2ad;--radius:16px;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% -10%,#253b33,transparent 42%),var(--bg);color:var(--ink);min-height:100vh}
+button,input{font:inherit}button,a{touch-action:manipulation}button{background:#24332f;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px 15px;font-weight:650;cursor:pointer}button:hover:not(:disabled){background:#304540;border-color:#688779}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}button:disabled{opacity:.4;cursor:not-allowed}a{color:#b1eac6}button.primary{background:var(--accent);border-color:var(--accent);color:#153023}button.primary:hover:not(:disabled){background:#c0f4cc}
+.top{max-width:1180px;margin:auto;padding:22px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:850;letter-spacing:-.05em;font-size:24px;display:flex;gap:10px;align-items:center}.logo{width:35px;height:35px;background:var(--accent);border-radius:10px;display:grid;place-items:center;color:#173b29;font-size:18px;letter-spacing:-.07em}.privacy{font-size:12px;color:var(--muted);display:flex;gap:7px;align-items:center}.dot{width:8px;height:8px;background:var(--accent);border-radius:99px}
+main{max-width:1180px;margin:auto;padding:44px 28px 28px}.intro{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:30px}h1{font-size:clamp(33px,5vw,55px);line-height:1.04;letter-spacing:-.055em;margin:0 0 12px;font-weight:780}.intro p{color:var(--muted);margin:0;line-height:1.6;max-width:660px}.tag{white-space:nowrap;color:#c4d8ce;font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:7px 10px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.78fr);gap:20px}.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:22px;min-width:0}.panel h2{font-size:19px;margin:0 0 8px;letter-spacing:-.02em}.desc{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 17px}.drop{background:#14201c;border:1px dashed #547363;border-radius:12px;padding:22px;text-align:center;min-height:147px;display:grid;align-content:center;gap:9px}.drop strong{font-size:15px}.drop.drag{border-color:var(--accent);background:#203b2b}.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:5px}.actions button{font-size:13px}.small{font-size:12px;color:var(--muted)}.notice{font-size:13px;line-height:1.5;padding:13px;background:#21302a;border-radius:10px;margin-top:12px;border:1px solid #34483d;overflow-wrap:anywhere}.notice.error{background:#402829;border-color:#67403b;color:var(--danger)}.notice.good{background:#193c2a;border-color:#3e6850;color:#c8f4d1}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:18px 0}.metric{background:#111c18;border:1px solid #2c3d34;border-radius:10px;padding:13px 10px}.metric span{display:block;font-size:11px;color:var(--muted);margin-bottom:7px}.metric b{font-size:28px;font-variant-numeric:tabular-nums;letter-spacing:-.05em}.meter{height:8px;border-radius:20px;background:#293a32;overflow:hidden;margin:13px 0 8px}.meter>i{display:block;background:var(--accent);height:100%;width:0;transition:width .18s}.tablewrap{overflow:auto;max-height:318px;border:1px solid var(--line);border-radius:10px;margin-top:13px}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}th{font-size:11px;color:var(--muted);background:#182822;position:sticky;top:0;z-index:1}td,th{padding:10px 12px;border-bottom:1px solid var(--line)}tbody tr:last-child td{border-bottom:0}td:first-child{font-variant-numeric:tabular-nums;color:#b6c9bd}.remove{padding:4px 8px;border-radius:7px;font-size:13px}.sub{display:block;font-size:11px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.line{display:flex;justify-content:space-between;gap:12px;align-items:center}.empty{color:var(--muted);font-size:13px;padding:16px;text-align:center}.badge{display:inline-block;border:1px solid #3e5d4c;background:#233a2b;color:#c4edca;border-radius:6px;padding:3px 7px;font-size:11px;white-space:nowrap}.bottom{grid-column:1/-1}.bottom .line{flex-wrap:wrap}.confirm{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#d0ded5;max-width:680px}.confirm input{accent-color:var(--accent);width:17px;height:17px;flex:none;margin-top:2px}.progress{display:none;margin-top:16px}.progress.show{display:block}.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:13px;line-height:1.55}.footer{max-width:1180px;margin:0 auto;padding:12px 28px 36px;color:var(--muted);font-size:12px;line-height:1.7}.footer a{margin-right:10px}.hidden{display:none!important}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.intro{align-items:start;flex-direction:column;gap:13px}.top{padding:17px 18px}.privacy{font-size:11px}main{padding:31px 16px 16px}.panel{padding:17px}.bottom{grid-column:auto}.footer{padding:8px 18px 25px}.metric b{font-size:24px}}
+</style>
+<!--IMPORTMAP-->
+</head>
+<body>
+<header class="top"><div class="brand"><span class="logo" aria-hidden="true">IB</span>Island Batch</div><span class="privacy"><span class="dot"></span> Offline · files stay on-device</span></header>
+<main>
+<div class="intro"><div><h1>Bring your island to life.</h1><p>Import a collection of Miis into the empty resident slots of your Tomodachi Life: Living the Dream save. Existing residents stay in place.</p></div><span class="tag">v0.1.0 · experimental</span></div>
+<div class="grid">
+<section class="panel">
+<h2>Save folder</h2><p class="desc">Select a complete JKSV backup, including the Ugc folder if you have one.</p>
+<div class="drop" id="saveDrop"><strong>Drop a save ZIP here</strong><span class="small">Player.sav, Mii.sav and Map.sav are required</span><div class="actions"><button id="pickSave">Choose ZIP</button><button id="pickFolder">Choose folder</button></div></div>
+<input id="saveZip" type="file" accept=".zip" hidden><input id="saveFolder" type="file" webkitdirectory multiple hidden>
+<div id="saveStatus" class="notice" role="status">No save selected.</div>
+<div class="metrics"><div class="metric"><span>Residents</span><b id="current">—</b></div><div class="metric"><span>Free slots</span><b id="free">—</b></div><div class="metric"><span>After import</span><b id="after">—</b></div></div>
+<div class="meter" aria-hidden="true"><i id="capacityMeter"></i></div>
+<div class="line small"><span>Island capacity</span><span id="capacityText">70 residents max</span></div>
+<div id="residentWrap" class="tablewrap hidden"><table><thead><tr><th>Slot</th><th>Existing resident</th></tr></thead><tbody id="residents"></tbody></table></div>
+</section>
+<section class="panel">
+<div class="line"><h2>Import queue</h2><button id="clearQueue" disabled>Clear</button></div><p class="desc">Choose .ltd files or a ZIP containing your collection. Imports follow queue order.</p>
+<div class="drop" id="miiDrop"><strong>Drop Miis or a ZIP</strong><span class="small">Facepaint and supported personal data are included</span><div class="actions"><button id="pickMiis">Choose files</button></div></div>
+<input id="miiFiles" type="file" multiple accept=".ltd,.zip" hidden>
+<div id="queueStatus" class="notice" role="status">No Miis queued.</div>
+<div id="queueWrap" class="tablewrap hidden"><table><thead><tr><th>Destination</th><th>Mii</th><th>Remove</th></tr></thead><tbody id="queue"></tbody></table></div>
+</section>
+<section class="panel bottom">
+<h2>Create a patched save</h2><p class="desc">Creates new level-one residents in vacant slots, writes the save and facepaint textures, and reopens it to check the resulting population. House placement is not automated. Test the result in-game before replacing your main save.</p>
+<div class="line"><label class="confirm"><input id="backup" type="checkbox">I have a separate backup of my original save and understand that this tool is experimental.</label><button id="run" class="primary" disabled>Import Miis</button></div>
+<div id="progress" class="progress"><div class="line"><strong id="progressTitle">Importing</strong><span id="progressCount" class="small"></span></div><div class="meter" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressFill"></i></div><div id="log" class="status" role="status" aria-live="polite"></div></div>
+<div id="downloadArea" class="hidden"><div class="line" style="margin-top:14px"><div><strong id="resultTitle"></strong><div id="resultDetail" class="small"></div></div><button id="download" class="primary">Download patched ZIP</button></div></div>
+</section>
+</div>
+</main>
+<footer class="footer">Unofficial fan-made tool. Not affiliated with Nintendo. AGPL-3.0-or-later. Save codecs and resident initialization adapted from <a href="https://github.com/alexislours/ltd-save-editor/tree/d2afc2cf8774374e8f5365d15130a1e4fa5cc1d5" target="_blank" rel="noreferrer">LTD Save Editor</a> by Alexis Lours and contributors; compatibility with Star-F0rce's ShareMii format. <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">License</a> · Project source and build instructions accompany this HTML.</footer>
+<script type="module">import '@island-batch/src/app.js';</script>
+</body></html>

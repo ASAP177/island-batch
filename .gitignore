@@ -1,0 +1,7 @@
+build/
+node_modules/
+*.sav
+*.ltd
+*.zip
+.DS_Store
+Ugc/
