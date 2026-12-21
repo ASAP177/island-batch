@@ -1,5 +1,7 @@
 # Island Batch 0.3.0
 
+[Open Island Batch online](https://asap177.github.io/island-batch/)
+
 [Download the standalone HTML](https://github.com/ASAP177/island-batch/releases/download/v0.3.0/Island-Batch-0.3.0.html) · [Latest release](https://github.com/ASAP177/island-batch/releases/latest) · [Release notes](./CHANGELOG.md)
 
 Experimental offline save tools for Tomodachi Life Living the Dream. Open index.html in a recent Chrome or Edge browser. No installation is required. No Switch testing has been performed.
