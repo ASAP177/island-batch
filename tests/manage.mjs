@@ -1,0 +1,51 @@
+import {readFileSync as read} from 'node:fs';
+import assert from 'node:assert/strict';
+import {readZip,normalizeSave,writeZip} from '../build/src/zip.js';
+import {parsePair,inspectShare} from '../build/src/engine.js';
+import {manage,inspectCloth} from '../build/src/manage.js';
+const [archive,cloth,mii]=process.argv.slice(2);
+const files=normalizeSave(await readZip(new Uint8Array(read(archive))));
+const originals=new Map([...files].map(([k,v])=>[k,v.slice()]));
+const q={bytes:new Uint8Array(read(cloth)),name:'dress.ltdc'};
+q.info=inspectCloth(q.bytes);
+assert.throws(()=>inspectCloth(q.bytes.slice(0,-1)));
+const r={bytes:new Uint8Array(read(mii)),name:'resident.ltd'};
+r.info=inspectShare(r.bytes,r.name);
+assert.throws(()=>parsePair(files),/Slot 42/);
+await assert.rejects(manage(files,[q]),/Slot 42|leftover/);
+const fixed=(await manage(files,[],[],true)).files;
+assert.deepEqual(fixed.get('Map.sav'),files.get('Map.sav'));
+const c=await manage(fixed,[q]);
+for(const [n,b] of fixed)if(n!=='Player.sav')assert.deepEqual(c.files.get(n),b);
+console.log('Clothing and repair passed');
+const del=await manage(fixed,[],[2,3]);
+const both=await manage(files,[r,q],[2,3],true);
+for(const [result,n] of [[del,66],[both,67]]){
+ const re=normalizeSave(await readZip(new Uint8Array(await writeZip(result.files).arrayBuffer())));
+ const s=parsePair(re).slots;
+ assert.equal(s.filter(x=>!x.empty).length,n);
+ assert(s[2].empty&&s[41].empty&&s[45].empty);
+}
+assert.equal(both.imported[0].slot,2);
+await assert.rejects(manage(fixed,[r,r]),/Duplicate/);
+await assert.rejects(manage(fixed,[],[42]),/Invalid/);
+assert.deepEqual(files,originals);
+console.log('Multi-delete, slot reuse, mixed import, ZIP, duplicate and original checks passed');
+import {MII_SCHEMA as S} from '../build/vendor/packages/ltd-savedata/src/schema/index.js';
+import {encode,writeSav} from '../build/vendor/packages/ltd-savedata/src/index.js';
+function fixture(leaf,i,value){
+ const {saves,md}=parsePair(fixed);
+ saves.mii.setElement(leaf,i,value);
+ return new Map(fixed).set('Mii.sav',writeSav(encode(S,md)));
+}
+const M=S.Mii;
+await assert.rejects(manage(fixture(M.Location.HouseMapId,2,2),[],[2]),/Shared home/);
+await assert.rejects(manage(fixture(M.MiiMisc.FaceInfo.FacePaintIndex,2,0),[],[2]),/Shared or invalid/);
+const wrong=r.bytes.slice();wrong[16]=0;
+assert.throws(()=>inspectShare(wrong,r.name),/Create ID/);
+const full=await manage(fixed,[r]);
+assert.equal(full.imported[0].slot,42);
+const c2=await manage(c.files,[q]);
+assert.equal(c2.imported[0].slot,2);
+for(const [path,b] of c.files)if(path.startsWith('Ugc/'))assert.deepEqual(c2.files.get(path),b);
+console.log('PASS shared home, shared paint, ID, slot 42 reuse, second garment and sidecar preservation');

@@ -31,9 +31,27 @@ function rewrite(code,p,mode){
     return prefix+q+rel+q;
   });
 }
+// Node 26 removed transform mode. Lower only the explicit numeric wire enum.
+// Reject schema changes instead of silently assigning different on-disk tags.
+function compile(input,src){
+ if(src.endsWith('/dataType.ts')){
+   input=input.replace(/export enum DataType\s*\{([^}]+)\}/,(_,body)=>{
+     const tags={};
+     const rows=body.split(',').map(s=>s.trim()).filter(Boolean);
+     if(rows.length!==33)throw Error('Review changed wire types');
+     rows.forEach((row,i)=>{
+       const m=/^(\w+)\s*=\s*(\d+)$/.exec(row);
+       if(!m||Number(m[2])!==i||Object.hasOwn(tags,m[1]))throw Error('Unexpected wire type '+row);
+       tags[m[1]]=i;tags[i]=m[1];
+     });
+     return 'export const DataType = '+JSON.stringify(tags)+';';
+   });
+ }
+ return stripTypeScriptTypes(input,{mode:'strip'});
+}
 for(const src of all){
   const p=src.replace(/\.ts$/,'.js'),input=await fs.readFile(src,'utf8');
-  const js=src.endsWith('.ts')?stripTypeScriptTypes(input,{mode:'transform'}):input;
+  const js=src.endsWith('.ts')?compile(input,src):input;
   const local=rewrite(js,p,'node'),browser=rewrite(js,p,'browser');
   const target='build/'+p;
   await fs.mkdir(path.dirname(target),{recursive:true});
@@ -45,7 +63,9 @@ let html;
 try{html=await fs.readFile('src/template.html','utf8');}catch{}
 if(html){
   let map=JSON.stringify({imports:mapping}).replace(/</g,'\\u003c');
+  html=html.replace('<!--FZSTD-->','<!-- '+await fs.readFile('FZSTD-LICENSE','utf8')+' -->');
   html=html.replace('<!--IMPORTMAP-->', '<script type="importmap">'+map+'</script>');
   await fs.writeFile('index.html',html);
   console.log('index.html:',Buffer.byteLength(html),'bytes; '+all.length+' modules embedded.');
 }
+

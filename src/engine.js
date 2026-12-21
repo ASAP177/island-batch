@@ -70,13 +70,14 @@ function link(acc,a,b,capacity,now) {
     if(unknown&&acc.has(unknown))acc.setElement(unknown,j,false);
   }
 }
-export function inspectSlots(saves) {
+export function inspectSlots(saves,review=false) {
   const names=requireLeaf(saves.mii,M.Name.Name,max,'Mii names');
   const chars=requireLeaf(saves.mii,M.CharInfoEx,max,'Mii appearance');
   const slots=listMiiSlots(saves).filter(s=>s.slot>0);
   for(let i=0;i<max;i++){
     if(!zero(chars[i])&&!nonzero(chars[i]))fail('Unexpected character data at slot '+(i+1));
-    if(zero(chars[i])&&names[i])fail('Slot '+(i+1)+' has a name but no appearance; repair this save before importing.');
+    if(review&&zero(chars[i])&&names[i])Object.assign(slots[i],{stale:true,name:names[i]});
+    else if(zero(chars[i])&&names[i])fail('Slot '+(i+1)+' has a name but no appearance; repair this save before importing.');
     if(slots[i].empty!==zero(chars[i]))fail('Occupancy mismatch at slot '+(i+1));
   }
   return slots;
@@ -85,19 +86,20 @@ export function inspectShare(bytes, fileName) {
   const ltd=decodeLtdMii(bytes);
   const raw=ltd.miiBlock.subarray(4);
   if(!nonzero(raw))fail('Empty or invalid appearance block');
+  if((raw[8]&192)!==128)fail('Unusual Mii Create ID. Import blocked as a precaution.');
   if(ltd.hasCanvas!==ltd.hasUgcTex)fail('Incomplete facepaint textures');
   const original=ltd.originalVersion;
   const name=(original>=2?decodeUtf16Name(ltd.name):'') || fileName.replace(/\.ltd$/i,'');
   return {name,version:original,facepaint:ltd.hasCanvas&&ltd.hasUgcTex,raw};
 }
-export function parsePair(files) {
+export function parsePair(files,review=false) {
   const p=files.get('Player.sav'),m=files.get('Mii.sav'),map=files.get('Map.sav');
   if(!p||!m||!map)fail('Select a complete save folder containing Player.sav, Mii.sav and Map.sav.');
   const pp=parseSav(p),mp=parseSav(m),mapParsed=parseSav(map);
   if(pp.version!==mp.version||mp.version!==mapParsed.version)fail('Save files have mismatched format versions');
   const pd=decode(PLAYER_SCHEMA,pp),md=decode(MII_SCHEMA,mp);
   const saves={player:createMaterializedAccessor(PLAYER_SCHEMA,pd),mii:createMaterializedAccessor(MII_SCHEMA,md)};
-  return {saves,pd,md,version:mp.version,slots:inspectSlots(saves)};
+  return {saves,pd,md,version:mp.version,slots:inspectSlots(saves,review)};
 }
 function displayName(name) {
   let out='';
@@ -108,10 +110,26 @@ function initialize(acc,i,existing,raw,name) {
   const now=BigInt(Math.floor(Date.now()/1000));
   clearBelongings(acc,i,max);
   const set=(p,v)=>put(acc,M,p,i,v);
+  // Reset worn items and personal references on previously occupied slots.
+  // Based on ltd-save-editor mii/ownership/resetMii.ts.
+  for(const key of ['All','Tops','Topslong','BottomsA','BottomsB','Shoes','Headwear','Accessory']){
+    for(const field of ['KeyHash','ColorIndex'])set('MiiMisc.ClothInfo.'+key+'.'+field,0);
+  }
+  for(const key of ['TopsUGCIndex','BottomsUGCIndex','HeadwearUGCIndex'])set('MiiMisc.ClothInfo.'+key,-1);
+  const blood=M.MiiMisc.EntryInfo.BloodMiiIndex;
+  if(acc.has(blood)){
+    const stride=acc.get(blood).length/max;
+    if(!Number.isInteger(stride))fail('Unexpected family reference layout');
+    for(let j=0;j<stride;j++)acc.setElement(blood,i*stride+j,-1);
+  }
   const misc='MiiMisc.';
   for(const [p,v] of Object.entries({
     'HomeLiveTime.CacheOwnerNum':0,'HomeLiveTime.StartLiveTogetherTime':0n,'HomeLiveTime.CacheMapId':-1,
-    'Location.HouseMapId':-1,
+    'Location.HouseMapId':-1,'Location.RoomIndex':-1,'Feeling.Type':0,'Feeling.FeelingEndGameTime':0n,
+    'MiiMisc.ClothInfo.Coordinate.ColorIndex':0,'MiiMisc.ClothInfo.IsTopsIn':false,
+    'MiiMisc.EntryInfo.IsChildInGame':false,'MiiMisc.EntryInfo.PlayerNickName':'','MiiMisc.EntryInfo.HowToCallPlayerNickName':'',
+    'MiiMisc.UgcInfo.NetworkUuid':'','MiiMisc.UgcInfo.IsCopy':false,'MiiMisc.UgcInfo.IsEdit':false,
+    'MiiMisc.UgcInfo.IslandName':'','MiiMisc.UgcInfo.PlayerName':'','Name.FirstPerson':'','Name.HowToCallFirstPerson':'',
     'MiiMisc.BalloonTalkInfo.LastTalkGameTime':0n,'MiiMisc.BalloonTalkInfo.LastTalkHistoryId':0n,
     'MiiMisc.ClothInfo.NextClothWantGameTime':0n,'MiiMisc.EatInfo.EatFullness':0,
     'MiiMisc.EatInfo.LastEatId.Id':0,'MiiMisc.EatInfo.LastEatId.UgcIndex':-1,'MiiMisc.EatInfo.LastFoodGiveTime':0n,
@@ -153,12 +171,14 @@ export async function bulkImport(files, queue, onProgress=()=>{}) {
   if(!queue.length)fail('Select at least one .ltd file.');
   if(queue.length>vacant.length)fail('Only '+vacant.length+' free resident slots; remove '+(queue.length-vacant.length)+' imports.');
   const existing=slots.filter(s=>!s.empty).map(s=>s.slot-1);
+  const ids=new Set(existing.map(i=>saves.mii.getElement(M.CharInfoEx,i).slice(0,16).join()));
   const originals=existing.map(i=>({i,name:saves.mii.getElement(M.Name.Name,i),raw:saves.mii.getElement(M.CharInfoEx,i).slice()}));
   const sidecar={origin:'folder',files:new Map()};
   for(const [path,bytes] of files)if(/^Ugc\/[^/]+$/i.test(path))sidecar.files.set(path.split('/').pop(),bytes);
   const result=new Map(files),imported=[];
   for(let n=0;n<queue.length;n++){
     const q=queue[n],info=inspectShare(q.bytes,q.name),i=vacant[n];
+    const id=info.raw.slice(0,16).join();if(ids.has(id))fail("Duplicate Mii Create ID for "+info.name);ids.add(id);
     const fpLeaf=M.MiiMisc.FaceInfo.FacePaintIndex;
     if(!saves.mii.has(fpLeaf)||saves.mii.getElement(fpLeaf,i)!==-1)fail('Vacant slot '+(i+1)+' has a stale facepaint reference; refusing to overwrite it.');
     initialize(saves.mii,i,existing,info.raw,info.name);
@@ -186,3 +206,4 @@ export async function bulkImport(files, queue, onProgress=()=>{}) {
   for(const q of imported)if(verify.slots[q.slot-1].empty||verify.slots[q.slot-1].name!==q.name)fail('Imported resident did not survive reopening');
   return {files:result,imported,slots:verify.slots,version:verify.version};
 }
+
